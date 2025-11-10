@@ -1,0 +1,78 @@
+services:
+    backend:
+        build: ./backend
+        ports:
+            - "3000:3000"
+        environment:
+            - PORT=3000
+            - MONGO_URI=mongodb://mongo:27017/Development
+            - MQTT_URI=mqtt://mosquitto:1883
+            - REDIS_URI=redis://redis:6379
+
+        volumes:
+            - ./backend:/app
+            - /app/node_modules
+        command: npm run start:dev # Later obv no dev
+        depends_on:
+            - mongo
+            - redis
+            - mosquitto
+        restart: always
+        networks:
+            - backend
+
+    frontend:
+        build: ./frontend
+        ports:
+            - "5173:5173"
+        environment:
+            - BACKEND_ADDRESS=http://localhost:3000
+            - API_ADDRESS=http://localhost:3000/api
+            - BACKEND_PORT=3000
+        volumes:
+            - ./frontend:/app
+            - /app/node_modules
+        depends_on:
+            - backend
+        command: npm run dev
+        restart: always
+
+    mongo:
+        image: mongo
+        restart: always
+        ports:
+            - "27017:27017"
+        volumes:
+            - mongo-data:/data/db
+        networks:
+            - backend
+
+    redis:
+        image: redis
+        restart: always
+        ports:
+            - "6379:6379"
+        volumes:
+            - redis-data:/data
+        networks:
+            - backend
+
+    mosquitto:
+        image: eclipse-mosquitto
+        restart: always
+        ports:
+            - "1883:1883" # MQTT (TCP)
+            - "9001:9001" # MQTT über WebSocket
+        volumes:
+            - ./mosquitto/config:/mosquitto/config
+            - ./mosquitto/data:/mosquitto/data
+            - ./mosquitto/log:/mosquitto/log
+        networks:
+            - backend
+
+volumes:
+    mongo-data:
+    redis-data:
+
+networks:
+    backend:
